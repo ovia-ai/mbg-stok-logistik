@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MBG — Monitoring Stok Logistik</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --green:#1a7a4a;--green-light:#e6f4ec;--green-mid:#4caf7d;
+    --amber:#c97a00;--amber-light:#fff8e6;
+    --red:#b91c1c;--red-light:#fef2f2;
+    --blue:#1e5fa8;--blue-light:#eff5ff;
+    --gray:#6b7280;--gray-light:#f3f4f6;--gray-border:#e5e7eb;
+    --bg:#f8faf9;--white:#ffffff;
+    --text:#111827;--text-muted:#6b7280;
+    --font:'Sora',sans-serif;--mono:'DM Mono',monospace;
+    --radius:10px;--radius-lg:16px;
+    --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.04);
+    --shadow-md:0 4px 12px rgba(0,0,0,.08);
+  }
+  body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;font-size:14px}
+
+  /* HEADER */
+  .header{background:var(--green);color:#fff;padding:0 24px;display:flex;align-items:center;gap:16px;height:60px;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+  .header-logo{font-size:20px;font-weight:700;letter-spacing:-.5px;display:flex;align-items:center;gap:8px}
+  .header-logo span{background:#fff;color:var(--green);border-radius:6px;padding:2px 8px;font-size:13px;font-weight:700}
+  .header-sub{font-size:12px;opacity:.8;margin-left:auto}
+  .header-date{font-family:var(--mono);font-size:12px;opacity:.7}
+
+  /* NAV TABS */
+  .nav{background:var(--white);border-bottom:1.5px solid var(--gray-border);display:flex;gap:0;padding:0 24px;position:sticky;top:60px;z-index:99}
+  .nav-tab{padding:14px 20px;font-size:13px;font-weight:500;color:var(--text-muted);cursor:pointer;border-bottom:2.5px solid transparent;transition:.2s;display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .nav-tab:hover{color:var(--green)}
+  .nav-tab.active{color:var(--green);border-bottom-color:var(--green)}
+  .nav-tab i{font-size:16px}
+
+  /* PAGES */
+  .page{display:none;padding:24px;max-width:1200px;margin:0 auto}
+  .page.active{display:block}
+
+  /* CARDS */
+  .card{background:var(--white);border:1px solid var(--gray-border);border-radius:var(--radius-lg);padding:20px;box-shadow:var(--shadow)}
+  .card-title{font-size:14px;font-weight:600;color:var(--text);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+  .card-title i{color:var(--green);font-size:18px}
+
+  /* METRIC CARDS */
+  .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px}
+  .metric{background:var(--white);border:1px solid var(--gray-border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+  .metric-label{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+  .metric-val{font-size:28px;font-weight:700;font-family:var(--mono);line-height:1}
+  .metric-sub{font-size:11px;color:var(--text-muted);margin-top:4px}
+  .metric.danger .metric-val{color:var(--red)}
+  .metric.warn .metric-val{color:var(--amber)}
+  .metric.ok .metric-val{color:var(--green)}
+  .metric.info .metric-val{color:var(--blue)}
+
+  /* BADGE */
+  .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:600}
+  .badge.expired{background:#fee2e2;color:#991b1b}
+  .badge.near{background:#fef3c7;color:#92400e}
+  .badge.ok{background:#d1fae5;color:#065f46}
+  .badge.low{background:#dbeafe;color:#1e40af}
+  .badge.info{background:#e0f2fe;color:#0c4a6e}
+
+  /* TABLE */
+  .table-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--gray-border)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{background:var(--gray-light);padding:10px 14px;text-align:left;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--text-muted);border-bottom:1px solid var(--gray-border);white-space:nowrap}
+  td{padding:10px 14px;border-bottom:1px solid var(--gray-border);color:var(--text);vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#fafafa}
+  tr.row-expired td{background:#fff5f5}
+  tr.row-near td{background:#fffbeb}
+
+  /* FORM */
+  .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+  .form-group{display:flex;flex-direction:column;gap:5px}
+  .form-group label{font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px}
+  .form-group input,.form-group select,.form-group textarea{
+    border:1.5px solid var(--gray-border);border-radius:var(--radius);padding:9px 12px;font-size:13px;font-family:var(--font);
+    outline:none;transition:.2s;background:var(--white);color:var(--text)
+  }
+  .form-group input:focus,.form-group select:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(26,122,74,.1)}
+  .btn{padding:9px 18px;border-radius:var(--radius);border:none;font-size:13px;font-weight:600;cursor:pointer;transition:.15s;display:inline-flex;align-items:center;gap:6px;font-family:var(--font)}
+  .btn-primary{background:var(--green);color:#fff}
+  .btn-primary:hover{background:#15683f}
+  .btn-secondary{background:var(--gray-light);color:var(--text)}
+  .btn-secondary:hover{background:#e5e7eb}
+  .btn-danger{background:var(--red-light);color:var(--red)}
+  .btn-danger:hover{background:#fee2e2}
+  .btn-sm{padding:5px 10px;font-size:12px}
+
+  /* ALERT */
+  .alert{padding:12px 16px;border-radius:var(--radius);display:flex;align-items:flex-start;gap:10px;margin-bottom:16px;font-size:13px}
+  .alert.danger{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+  .alert.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+  .alert i{font-size:18px;flex-shrink:0;margin-top:1px}
+
+  /* SECTION */
+  .section-title{font-size:18px;font-weight:700;margin-bottom:4px;color:var(--text)}
+  .section-sub{font-size:13px;color:var(--text-muted);margin-bottom:20px}
+
+  /* TOOLBAR */
+  .toolbar{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+  .toolbar-search{flex:1;min-width:180px;position:relative}
+  .toolbar-search input{width:100%;padding:8px 12px 8px 34px;border:1.5px solid var(--gray-border);border-radius:var(--radius);font-size:13px;font-family:var(--font);outline:none}
+  .toolbar-search input:focus{border-color:var(--green)}
+  .toolbar-search i{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:16px}
+  select.filter{padding:8px 12px;border:1.5px solid var(--gray-border);border-radius:var(--radius);font-size:13px;font-family:var(--font);outline:none;background:var(--white);color:var(--text)}
+
+  /* CHART CONTAINER */
+  .chart-container{position:relative;height:260px;margin-top:8px}
+
+  /* TABS inside pages */
+  .inner-tabs{display:flex;gap:0;margin-bottom:20px;border-bottom:1.5px solid var(--gray-border)}
+  .inner-tab{padding:10px 18px;font-size:13px;font-weight:500;color:var(--text-muted);cursor:pointer;border-bottom:2px solid transparent;transition:.2s}
+  .inner-tab:hover{color:var(--green)}
+  .inner-tab.active{color:var(--green);border-bottom-color:var(--green)}
+  .inner-panel{display:none}
+  .inner-panel.active{display:block}
+
+  /* PROGRESS BAR */
+  .prog-bar{height:6px;background:#e5e7eb;border-radius:10px;overflow:hidden;margin-top:4px}
+  .prog-fill{height:100%;border-radius:10px;transition:.3s}
+  .prog-fill.ok{background:var(--green-mid)}
+  .prog-fill.warn{background:#f59e0b}
+  .prog-fill.danger{background:#ef4444}
+
+  /* GRID 2 COL */
+  .grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+
+  /* MODAL */
+  .modal-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;align-items:center;justify-content:center}
+  .modal-backdrop.open{display:flex}
+  .modal{background:var(--white);border-radius:var(--radius-lg);width:90%;max-width:560px;box-shadow:var(--shadow-md);max-height:90vh;overflow-y:auto}
+  .modal-head{padding:20px 20px 0;display:flex;justify-content:space-between;align-items:center}
+  .modal-head h3{font-size:16px;font-weight:700}
+  .modal-body{padding:20px}
+  .modal-foot{padding:0 20px 20px;display:flex;gap:10px;justify-content:flex-end}
+
+  /* NOTIFICATION DOT */
+  .notif-dot{background:#ef4444;color:#fff;border-radius:50%;width:18px;height:18px;font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;margin-left:4px}
+
+  /* Print */
+  @media print{.nav,.header{display:none}.page.active{display:block!important}}
+
+  /* Scrollbar */
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:10px}
+
+  .empty-state{text-align:center;padding:40px 20px;color:var(--text-muted)}
+  .empty-state i{font-size:40px;display:block;margin-bottom:10px;opacity:.4}
+  .empty-state p{font-size:13px}
+
+  /* EXPIRED COUNTDOWN */
+  .exp-days{font-family:var(--mono);font-size:12px;font-weight:500}
+  .exp-days.danger{color:var(--red)}
+  .exp-days.warn{color:var(--amber)}
+  .exp-days.ok{color:var(--green)}
+
+  .row-selected td{background:#f0faf4!important}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-logo"><i class="ti ti-package"></i><span>MBG</span> Monitoring Stok Logistik</div>
+  <div style="margin-left:auto;display:flex;align-items:center;gap:16px">
+    <div class="header-date" id="headerDate"></div>
+    <div class="header-sub">Makan Bergizi Gratis</div>
+  </div>
+</div>
+
+<!-- NAV -->
+<div class="nav">
+  <div class="nav-tab active" onclick="showPage('dashboard')"><i class="ti ti-layout-dashboard"></i>Dashboard</div>
+  <div class="nav-tab" onclick="showPage('input')"><i class="ti ti-plus-circle"></i>Input Stok</div>
+  <div class="nav-tab" onclick="showPage('inventaris')"><i class="ti ti-table"></i>Inventaris <span class="notif-dot" id="alertCount">0</span></div>
+  <div class="nav-tab" onclick="showPage('laporan')"><i class="ti ti-report"></i>Laporan</div>
+  <div class="nav-tab" onclick="showPage('pengaturan')"><i class="ti ti-settings"></i>Pengaturan</div>
+</div>
+
+<!-- === DASHBOARD === -->
+<div class="page active" id="page-dashboard">
+  <div class="section-title">Dashboard Monitoring Stok</div>
+  <div class="section-sub" id="dashboardDate">Ringkasan kondisi stok hari ini</div>
+
+  <!-- Alert expired -->
+  <div id="alertExpired"></div>
+
+  <!-- Metrics -->
+  <div class="metrics">
+    <div class="metric info"><div class="metric-label">Total Jenis Barang</div><div class="metric-val" id="m-total">0</div><div class="metric-sub">item terdaftar</div></div>
+    <div class="metric ok"><div class="metric-label">Stok Normal</div><div class="metric-val" id="m-normal">0</div><div class="metric-sub">item cukup</div></div>
+    <div class="metric warn"><div class="metric-label">Mendekati Expired</div><div class="metric-val" id="m-near">0</div><div class="metric-sub">&le; 30 hari</div></div>
+    <div class="metric danger"><div class="metric-label">Sudah Expired</div><div class="metric-val" id="m-expired">0</div><div class="metric-sub">harus dimusnahkan</div></div>
+    <div class="metric warn"><div class="metric-label">Stok Rendah</div><div class="metric-val" id="m-low">0</div><div class="metric-sub">perlu restock</div></div>
+    <div class="metric info"><div class="metric-label">Total Unit</div><div class="metric-val" id="m-units">0</div><div class="metric-sub">total semua item</div></div>
+  </div>
+
+  <div class="grid-2">
+    <!-- Stok per Kategori -->
+    <div class="card">
+      <div class="card-title"><i class="ti ti-chart-bar"></i>Stok per Kategori</div>
+      <div class="chart-container"><canvas id="chartKategori" role="img" aria-label="Chart stok per kategori"></canvas></div>
+    </div>
+    <!-- Trend Masuk/Keluar -->
+    <div class="card">
+      <div class="card-title"><i class="ti ti-chart-line"></i>Trend Stok 7 Hari Terakhir</div>
+      <div class="chart-container"><canvas id="chartTrend" role="img" aria-label="Trend stok 7 hari"></canvas></div>
+    </div>
+    <!-- Stok Kritis -->
+    <div class="card">
+      <div class="card-title"><i class="ti ti-alert-triangle" style="color:#b91c1c"></i>Barang Perlu Perhatian</div>
+      <div id="criticalList"></div>
+    </div>
+    <!-- Distribusi Status -->
+    <div class="card">
+      <div class="card-title"><i class="ti ti-chart-donut"></i>Distribusi Status Expired</div>
+      <div class="chart-container"><canvas id="chartStatus" role="img" aria-label="Distribusi status expired"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- === INPUT STOK === -->
+<div class="page" id="page-input">
+  <div class="section-title">Input Data Stok</div>
+  <div class="section-sub">Tambah atau perbarui data stok logistik MBG</div>
+
+  <div class="inner-tabs">
+    <div class="inner-tab active" onclick="switchInnerTab('input','tambah')">Tambah Barang Baru</div>
+    <div class="inner-tab" onclick="switchInnerTab('input','update')">Perbarui Stok Masuk/Keluar</div>
+    <div class="inner-tab" onclick="switchInnerTab('input','bulk')">Input Massal</div>
+  </div>
+
+  <div class="inner-panel active" id="input-tambah">
+    <div class="card">
+      <div class="card-title"><i class="ti ti-package-import"></i>Form Tambah Barang</div>
+      <div class="form-grid" id="formTambah">
+        <div class="form-group"><label>Kode Barang</label><input id="f-kode" placeholder="cth: MBG-001"></div>
+        <div class="form-group"><label>Nama Barang</label><input id="f-nama" placeholder="Nama lengkap barang"></div>
+        <div class="form-group"><label>Kategori</label>
+          <select id="f-kategori">
+            <option value="">-- Pilih Kategori --</option>
+            <option>Bahan Pangan</option>
+            <option>Makanan Siap Saji</option>
+            <option>Minuman</option>
+            <option>Peralatan</option>
+            <option>Suplemen & Vitamin</option>
+            <option>Kemasan</option>
+            <option>Lainnya</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Satuan</label>
+          <select id="f-satuan">
+            <option>kg</option><option>liter</option><option>pcs</option><option>box</option><option>karton</option><option>pack</option><option>sachet</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Jumlah Stok</label><input id="f-jumlah" type="number" min="0" placeholder="0"></div>
+        <div class="form-group"><label>Stok Minimum</label><input id="f-minimum" type="number" min="0" placeholder="Batas stok rendah"></div>
+        <div class="form-group"><label>Tanggal Produksi</label><input id="f-produksi" type="date"></div>
+        <div class="form-group"><label>Tanggal Expired</label><input id="f-expired" type="date"></div>
+        <div class="form-group"><label>Nomor Batch</label><input id="f-batch" placeholder="No. batch/lot"></div>
+        <div class="form-group"><label>Lokasi Penyimpanan</label><input id="f-lokasi" placeholder="cth: Gudang A Rak 2"></div>
+        <div class="form-group"><label>Pemasok</label><input id="f-pemasok" placeholder="Nama pemasok"></div>
+        <div class="form-group"><label>Tanggal Input</label><input id="f-tanggalInput" type="date"></div>
+      </div>
+      <div style="margin-top:6px">
+        <div class="form-group"><label>Keterangan</label><textarea id="f-keterangan" rows="2" style="width:100%;border:1.5px solid var(--gray-border);border-radius:var(--radius);padding:9px 12px;font-family:var(--font);font-size:13px;resize:vertical;outline:none" placeholder="Catatan tambahan..."></textarea></div>
+      </div>
+      <div style="margin-top:16px;display:flex;gap:10px">
+        <button class="btn btn-primary" onclick="tambahBarang()"><i class="ti ti-device-floppy"></i>Simpan Barang</button>
+        <button class="btn btn-secondary" onclick="resetForm()"><i class="ti ti-refresh"></i>Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="inner-panel" id="input-update">
+    <div class="card">
+      <div class="card-title"><i class="ti ti-arrows-exchange"></i>Perbarui Stok</div>
+      <div class="form-grid">
+        <div class="form-group" style="grid-column:1/-1">
+          <label>Pilih Barang</label>
+          <select id="u-barang" onchange="fillUpdateForm()">
+            <option value="">-- Pilih Barang --</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Jenis Transaksi</label>
+          <select id="u-jenis">
+            <option value="masuk">Stok Masuk</option>
+            <option value="keluar">Stok Keluar</option>
+            <option value="koreksi">Koreksi Stok</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Jumlah</label><input id="u-jumlah" type="number" min="0" placeholder="0"></div>
+        <div class="form-group"><label>Tanggal Expired Baru</label><input id="u-expired" type="date"></div>
+        <div class="form-group"><label>Tanggal Transaksi</label><input id="u-tanggal" type="date"></div>
+        <div class="form-group" style="grid-column:1/-1"><label>Keterangan</label><input id="u-ket" placeholder="Alasan perubahan stok..."></div>
+      </div>
+      <div style="margin-top:16px">
+        <button class="btn btn-primary" onclick="updateStok()"><i class="ti ti-check"></i>Simpan Perubahan</button>
+      </div>
+    </div>
+    <!-- Log transaksi -->
+    <div class="card" style="margin-top:16px">
+      <div class="card-title"><i class="ti ti-history"></i>Log Transaksi Terakhir</div>
+      <div class="table-wrap">
+        <table><thead><tr><th>Tanggal</th><th>Barang</th><th>Jenis</th><th>Jumlah</th><th>Keterangan</th></tr></thead>
+        <tbody id="logTable"><tr><td colspan="5" class="empty-state"><i class="ti ti-database-off"></i><p>Belum ada transaksi</p></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="inner-panel" id="input-bulk">
+    <div class="card">
+      <div class="card-title"><i class="ti ti-table-import"></i>Input Massal (CSV)</div>
+      <div class="alert warn"><i class="ti ti-info-circle"></i><div><strong>Format CSV:</strong> kode, nama, kategori, satuan, jumlah, minimum, tanggal_produksi, tanggal_expired, batch, lokasi, pemasok<br>Tanggal format: YYYY-MM-DD. Pisahkan dengan koma.</div></div>
+      <textarea id="csvInput" rows="8" style="width:100%;border:1.5px solid var(--gray-border);border-radius:var(--radius);padding:10px;font-family:var(--mono);font-size:12px;resize:vertical;outline:none" placeholder="MBG-001,Beras,Bahan Pangan,kg,500,100,2025-01-01,2025-12-31,LOT001,Gudang A,PT Beras Sejahtera&#10;MBG-002,Minyak Goreng,Bahan Pangan,liter,200,50,2025-01-01,2025-11-30,LOT002,Gudang B,CV Minyak Jaya"></textarea>
+      <div style="margin-top:12px;display:flex;gap:10px">
+        <button class="btn btn-primary" onclick="importCSV()"><i class="ti ti-upload"></i>Import Data</button>
+        <button class="btn btn-secondary" onclick="downloadTemplate()"><i class="ti ti-download"></i>Unduh Template</button>
+      </div>
+      <div id="importResult" style="margin-top:12px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- === INVENTARIS === -->
+<div class="page" id="page-inventaris">
+  <div class="section-title">Inventaris Stok</div>
+  <div class="section-sub">Daftar lengkap semua item logistik MBG</div>
+
+  <div class="toolbar">
+    <div class="toolbar-search"><i class="ti ti-search"></i><input id="searchInput" placeholder="Cari nama/kode barang..." oninput="renderTable()"></div>
+    <select class="filter" id="filterKategori" onchange="renderTable()"><option value="">Semua Kategori</option></select>
+    <select class="filter" id="filterStatus" onchange="renderTable()">
+      <option value="">Semua Status</option>
+      <option value="expired">Expired</option>
+      <option value="near">Mendekati Expired</option>
+      <option value="ok">Normal</option>
+      <option value="low">Stok Rendah</option>
+    </select>
+    <button class="btn btn-secondary btn-sm" onclick="exportCSV()"><i class="ti ti-download"></i>Export</button>
+    <button class="btn btn-danger btn-sm" onclick="confirmDeleteSelected()"><i class="ti ti-trash"></i>Hapus Terpilih</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th><input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)"></th>
+        <th>Kode</th><th>Nama Barang</th><th>Kategori</th>
+        <th>Stok</th><th>Satuan</th><th>Min</th>
+        <th>Tgl Expired</th><th>Sisa Hari</th><th>Status</th>
+        <th>Lokasi</th><th>Batch</th><th>Aksi</th>
+      </tr></thead>
+      <tbody id="inventarisTable"></tbody>
+    </table>
+  </div>
+  <div style="margin-top:10px;font-size:12px;color:var(--text-muted)" id="tableInfo"></div>
+</div>
+
+<!-- === LAPORAN === -->
+<div class="page" id="page-laporan">
+  <div class="section-title">Laporan Stok</div>
+  <div class="section-sub">Analisis data harian, bulanan, dan tahunan</div>
+
+  <div class="inner-tabs">
+    <div class="inner-tab active" onclick="switchInnerTab('laporan','harian')"><i class="ti ti-calendar-day" style="font-size:14px"></i> Harian</div>
+    <div class="inner-tab" onclick="switchInnerTab('laporan','bulanan')"><i class="ti ti-calendar-month" style="font-size:14px"></i> Bulanan</div>
+    <div class="inner-tab" onclick="switchInnerTab('laporan','tahunan')"><i class="ti ti-calendar" style="font-size:14px"></i> Tahunan</div>
+  </div>
+
+  <!-- HARIAN -->
+  <div class="inner-panel active" id="laporan-harian">
+    <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
+      <div class="form-group" style="flex-direction:row;align-items:center;gap:8px;margin:0">
+        <label style="font-size:12px;font-weight:600;color:var(--text-muted);white-space:nowrap">Tanggal:</label>
+        <input type="date" id="laporanHarian" style="border:1.5px solid var(--gray-border);border-radius:var(--radius);padding:7px 10px;font-size:13px;font-family:var(--font);outline:none" onchange="renderLapHarian()">
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="printLaporan()"><i class="ti ti-printer"></i>Cetak</button>
+    </div>
+    <div class="metrics" id="harianMetrics"></div>
+    <div class="grid-2">
+      <div class="card"><div class="card-title"><i class="ti ti-list"></i>Detail Stok Hari Ini</div>
+        <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Kategori</th><th>Stok</th><th>Satuan</th><th>Status Expired</th></tr></thead><tbody id="harianTable"></tbody></table></div>
+      </div>
+      <div class="card"><div class="card-title"><i class="ti ti-chart-pie"></i>Komposisi Kategori</div>
+        <div class="chart-container"><canvas id="chartHarianPie" role="img" aria-label="Komposisi kategori harian"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BULANAN -->
+  <div class="inner-panel" id="laporan-bulanan">
+    <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
+      <div class="form-group" style="flex-direction:row;align-items:center;gap:8px;margin:0">
+        <label style="font-size:12px;font-weight:600;color:var(--text-muted)">Bulan:</label>
+        <input type="month" id="laporanBulan" style="border:1.5px solid var(--gray-border);border-radius:var(--radius);padding:7px 10px;font-size:13px;font-family:var(--font);outline:none" onchange="renderLapBulanan()">
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="printLaporan()"><i class="ti ti-printer"></i>Cetak</button>
+    </div>
+    <div class="metrics" id="bulananMetrics"></div>
+    <div class="grid-2">
+      <div class="card"><div class="card-title"><i class="ti ti-chart-bar"></i>Transaksi Masuk/Keluar per Minggu</div>
+        <div class="chart-container"><canvas id="chartBulanan" role="img" aria-label="Transaksi bulanan"></canvas></div>
+      </div>
+      <div class="card"><div class="card-title"><i class="ti ti-alert-triangle"></i>Expired Bulan Ini</div>
+        <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Tgl Expired</th><th>Status</th><th>Stok</th></tr></thead><tbody id="bulananExpiredTable"></tbody></table></div>
+      </div>
+      <div class="card" style="grid-column:1/-1"><div class="card-title"><i class="ti ti-report-analytics"></i>Ringkasan per Kategori</div>
+        <div class="table-wrap"><table><thead><tr><th>Kategori</th><th>Total Item</th><th>Total Stok</th><th>Expired</th><th>Mendekati</th><th>Stok Rendah</th></tr></thead><tbody id="bulananKatTable"></tbody></table></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAHUNAN -->
+  <div class="inner-panel" id="laporan-tahunan">
+    <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
+      <div class="form-group" style="flex-direction:row;align-items:center;gap:8px;margin:0">
+        <label style="font-size:12px;font-weight:600;color:var(--text-muted)">Tahun:</label>
+        <select id="laporanTahun" style="border:1.5px solid var(--gray-border);border-radius:var(--radius);padding:7px 10px;font-size:13px;font-family:var(--font);outline:none;background:var(--white)" onchange="renderLapTahunan()">
+          <option>2024</option><option selected>2025</option><option>2026</option>
+        </select>
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="printLaporan()"><i class="ti ti-printer"></i>Cetak</button>
+    </div>
+    <div class="metrics" id="tahunanMetrics"></div>
+    <div class="grid-2">
+      <div class="card" style="grid-column:1/-1"><div class="card-title"><i class="ti ti-chart-bar"></i>Stok per Bulan (Sepanjang Tahun)</div>
+        <div class="chart-container" style="height:300px"><canvas id="chartTahunan" role="img" aria-label="Stok tahunan"></canvas></div>
+      </div>
+      <div class="card"><div class="card-title"><i class="ti ti-award"></i>Top 5 Barang Terbanyak</div><div id="top5List"></div></div>
+      <div class="card"><div class="card-title"><i class="ti ti-category"></i>Distribusi per Kategori</div>
+        <div class="chart-container"><canvas id="chartTahunanKat" role="img" aria-label="Distribusi kategori tahunan"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- === PENGATURAN === -->
+<div class="page" id="page-pengaturan">
+  <div class="section-title">Pengaturan</div>
+  <div class="section-sub">Konfigurasi sistem monitoring stok MBG</div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><i class="ti ti-bell"></i>Pengaturan Notifikasi</div>
+      <div class="form-grid">
+        <div class="form-group"><label>Peringatan Expired (hari)</label><input id="set-nearDays" type="number" value="30" min="1"></div>
+        <div class="form-group"><label>Nama Unit Pelaksana</label><input id="set-unit" value="Unit Logistik MBG"></div>
+      </div>
+      <div style="margin-top:14px"><button class="btn btn-primary" onclick="saveSetting()"><i class="ti ti-device-floppy"></i>Simpan Pengaturan</button></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="ti ti-database"></i>Manajemen Data</div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <button class="btn btn-secondary" onclick="exportAll()"><i class="ti ti-download"></i>Backup Semua Data</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('importFile').click()"><i class="ti ti-upload"></i>Restore Data</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="restoreData(this)">
+        <button class="btn btn-danger" onclick="if(confirm('Hapus SEMUA data? Tidak bisa dikembalikan!'))clearAll()"><i class="ti ti-trash"></i>Hapus Semua Data</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="ti ti-info-circle"></i>Tentang Aplikasi</div>
+      <div style="font-size:13px;line-height:1.8;color:var(--text-muted)">
+        <p><strong style="color:var(--text)">MBG Stok Logistik v1.0</strong></p>
+        <p>Aplikasi monitoring stok barang logistik Program Makan Bergizi Gratis</p>
+        <p style="margin-top:8px">Fitur: Input harian · Indikator expired · Dashboard · Laporan bulanan & tahunan</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EDIT -->
+<div class="modal-backdrop" id="editModal">
+  <div class="modal">
+    <div class="modal-head"><h3>Edit Barang</h3><button class="btn btn-secondary btn-sm" onclick="closeModal()"><i class="ti ti-x"></i></button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Kode</label><input id="e-kode" readonly style="background:#f3f4f6"></div>
+        <div class="form-group"><label>Nama</label><input id="e-nama"></div>
+        <div class="form-group"><label>Kategori</label><select id="e-kategori"><option>Bahan Pangan</option><option>Makanan Siap Saji</option><option>Minuman</option><option>Peralatan</option><option>Suplemen & Vitamin</option><option>Kemasan</option><option>Lainnya</option></select></div>
+        <div class="form-group"><label>Stok</label><input id="e-jumlah" type="number"></div>
+        <div class="form-group"><label>Satuan</label><select id="e-satuan"><option>kg</option><option>liter</option><option>pcs</option><option>box</option><option>karton</option><option>pack</option><option>sachet</option></select></div>
+        <div class="form-group"><label>Minimum</label><input id="e-minimum" type="number"></div>
+        <div class="form-group"><label>Tgl Expired</label><input id="e-expired" type="date"></div>
+        <div class="form-group"><label>Lokasi</label><input id="e-lokasi"></div>
+        <div class="form-group"><label>Batch</label><input id="e-batch"></div>
+        <div class="form-group"><label>Pemasok</label><input id="e-pemasok"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-secondary" onclick="closeModal()">Batal</button>
+      <button class="btn btn-primary" onclick="saveEdit()"><i class="ti ti-device-floppy"></i>Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast" style="position:fixed;bottom:24px;right:24px;z-index:999;display:none">
+  <div style="background:#1f2937;color:#fff;padding:12px 18px;border-radius:var(--radius);font-size:13px;box-shadow:var(--shadow-md);display:flex;align-items:center;gap:8px" id="toastMsg"></div>
+</div>
+
+<script>
+// ==================== DATA STORE ====================
+let stok = JSON.parse(localStorage.getItem('mbg_stok') || '[]');
+let log = JSON.parse(localStorage.getItem('mbg_log') || '[]');
+let settings = JSON.parse(localStorage.getItem('mbg_settings') || '{"nearDays":30,"unit":"Unit Logistik MBG"}');
+let editIdx = -1;
+let charts = {};
+
+const KATEGORI_COLORS = {
+  'Bahan Pangan':'#1a7a4a','Makanan Siap Saji':'#e67e22','Minuman':'#2980b9',
+  'Peralatan':'#8e44ad','Suplemen & Vitamin':'#c0392b','Kemasan':'#16a085','Lainnya':'#7f8c8d'
+};
+
+function save(){localStorage.setItem('mbg_stok',JSON.stringify(stok));localStorage.setItem('mbg_log',JSON.stringify(log));localStorage.setItem('mbg_settings',JSON.stringify(settings))}
+
+// ==================== UTILS ====================
+function today(){return new Date().toISOString().split('T')[0]}
+function formatDate(d){if(!d)return '-';const dt=new Date(d+'T00:00:00');return dt.toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'})}
+function daysLeft(exp){if(!exp)return null;const now=new Date();now.setHours(0,0,0,0);const e=new Date(exp+'T00:00:00');return Math.floor((e-now)/(1000*60*60*24))}
+function expStatus(item){const d=daysLeft(item.expired);if(d===null)return 'ok';if(d<0)return 'expired';if(d<=settings.nearDays)return 'near';return 'ok'}
+function toast(msg,icon='ti-check'){
+  const t=document.getElementById('toast');const m=document.getElementById('toastMsg');
+  m.innerHTML=`<i class="ti ${icon}" style="font-size:16px"></i>${msg}`;t.style.display='block';
+  setTimeout(()=>{t.style.display='none'},3000)
+}
+
+// ==================== NAV ====================
+function showPage(p){
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(x=>x.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if(p==='dashboard')renderDashboard();
+  if(p==='inventaris'){renderTable();populateFilters()}
+  if(p==='laporan'){initLaporan()}
+  if(p==='input'){populateUpdateSelect()}
+}
+function switchInnerTab(page,tab){
+  const tabs=document.querySelectorAll('#page-'+page+' .inner-tab');
+  const panels=document.querySelectorAll('#page-'+page+' .inner-panel');
+  tabs.forEach((t,i)=>{t.classList.toggle('active',t.getAttribute('onclick').includes("'"+tab+"'"))});
+  panels.forEach(p=>{p.classList.toggle('active',p.id===page+'-'+tab)});
+  if(page==='laporan'){
+    if(tab==='harian')renderLapHarian();
+    if(tab==='bulanan')renderLapBulanan();
+    if(tab==='tahunan')renderLapTahunan();
+  }
+}
+
+// ==================== FORM INPUT ====================
+function resetForm(){
+  ['kode','nama','kategori','satuan','jumlah','minimum','produksi','expired','batch','lokasi','pemasok','keterangan'].forEach(f=>{
+    const el=document.getElementById('f-'+f);if(el)el.value=f==='satuan'?'kg':''
+  });
+  document.getElementById('f-tanggalInput').value=today();
+}
+
+function tambahBarang(){
+  const kode=document.getElementById('f-kode').value.trim();
+  const nama=document.getElementById('f-nama').value.trim();
+  const kategori=document.getElementById('f-kategori').value;
+  const satuan=document.getElementById('f-satuan').value;
+  const jumlah=parseInt(document.getElementById('f-jumlah').value)||0;
+  const minimum=parseInt(document.getElementById('f-minimum').value)||0;
+  const expired=document.getElementById('f-expired').value;
+  if(!kode||!nama||!kategori){toast('Lengkapi kode, nama, dan kategori!','ti-alert-triangle');return}
+  if(stok.find(s=>s.kode===kode)){toast('Kode barang sudah ada!','ti-alert-triangle');return}
+  stok.push({
+    kode,nama,kategori,satuan,jumlah,minimum,expired,
+    produksi:document.getElementById('f-produksi').value,
+    batch:document.getElementById('f-batch').value,
+    lokasi:document.getElementById('f-lokasi').value,
+    pemasok:document.getElementById('f-pemasok').value,
+    keterangan:document.getElementById('f-keterangan').value,
+    tanggalInput:document.getElementById('f-tanggalInput').value||today(),
+    stokAwal:jumlah
+  });
+  addLog(nama,'masuk',jumlah,'Stok awal');
+  save();updateAlertCount();resetForm();
+  toast(`Barang "${nama}" berhasil ditambahkan!`,'ti-check');
+}
+
+// ==================== UPDATE STOK ====================
+function populateUpdateSelect(){
+  const sel=document.getElementById('u-barang');
+  sel.innerHTML='<option value="">-- Pilih Barang --</option>';
+  stok.forEach((s,i)=>sel.add(new Option(`${s.kode} - ${s.nama}`,i)));
+  document.getElementById('u-tanggal').value=today();
+}
+function fillUpdateForm(){
+  const i=parseInt(document.getElementById('u-barang').value);
+  if(isNaN(i))return;
+  document.getElementById('u-expired').value=stok[i].expired||'';
+}
+function updateStok(){
+  const i=parseInt(document.getElementById('u-barang').value);
+  if(isNaN(i)){toast('Pilih barang terlebih dahulu!','ti-alert-triangle');return}
+  const jenis=document.getElementById('u-jenis').value;
+  const jumlah=parseInt(document.getElementById('u-jumlah').value)||0;
+  const newExp=document.getElementById('u-expired').value;
+  const ket=document.getElementById('u-ket').value;
+  if(jenis==='masuk')stok[i].jumlah+=jumlah;
+  else if(jenis==='keluar'){if(jumlah>stok[i].jumlah){toast('Stok tidak mencukupi!','ti-alert-triangle');return}stok[i].jumlah-=jumlah}
+  else stok[i].jumlah=jumlah;
+  if(newExp)stok[i].expired=newExp;
+  addLog(stok[i].nama,jenis,jumlah,ket||'-');
+  save();populateUpdateSelect();renderLogTable();updateAlertCount();
+  toast('Stok berhasil diperbarui!');
+}
+function addLog(nama,jenis,jumlah,ket){
+  log.unshift({tanggal:today(),nama,jenis,jumlah,ket});
+  if(log.length>200)log=log.slice(0,200);
+  localStorage.setItem('mbg_log',JSON.stringify(log));
+}
+function renderLogTable(){
+  const tb=document.getElementById('logTable');
+  if(!log.length){tb.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:20px">Belum ada transaksi</td></tr>';return}
+  tb.innerHTML=log.slice(0,20).map(l=>`<tr>
+    <td style="font-family:var(--mono);font-size:12px">${formatDate(l.tanggal)}</td>
+    <td>${l.nama}</td>
+    <td><span class="badge ${l.jenis==='masuk'?'ok':l.jenis==='keluar'?'expired':'info'}">${l.jenis==='masuk'?'Masuk':l.jenis==='keluar'?'Keluar':'Koreksi'}</span></td>
+    <td style="font-family:var(--mono)">${l.jumlah}</td>
+    <td style="color:var(--text-muted)">${l.ket}</td>
+  </tr>`).join('');
+}
+
+// ==================== INVENTARIS TABLE ====================
+function populateFilters(){
+  const kats=[...new Set(stok.map(s=>s.kategori))].filter(Boolean);
+  const sel=document.getElementById('filterKategori');
+  sel.innerHTML='<option value="">Semua Kategori</option>'+kats.map(k=>`<option>${k}</option>`).join('');
+}
+function filterStok(){
+  const q=document.getElementById('searchInput').value.toLowerCase();
+  const kat=document.getElementById('filterKategori').value;
+  const st=document.getElementById('filterStatus').value;
+  return stok.filter(s=>{
+    const matchQ=!q||s.nama?.toLowerCase().includes(q)||s.kode?.toLowerCase().includes(q);
+    const matchK=!kat||s.kategori===kat;
+    const stat=expStatus(s);
+    const matchS=!st||(st==='low'?s.jumlah<=s.minimum&&s.jumlah>0:stat===st);
+    return matchQ&&matchK&&matchS;
+  });
+}
+function renderTable(){
+  const data=filterStok();
+  const tb=document.getElementById('inventarisTable');
+  document.getElementById('tableInfo').textContent=`Menampilkan ${data.length} dari ${stok.length} item`;
+  if(!data.length){
+    tb.innerHTML=`<tr><td colspan="13"><div class="empty-state"><i class="ti ti-database-off"></i><p>Tidak ada data stok</p></div></td></tr>`;
+    return;
+  }
+  tb.innerHTML=data.map((s,i)=>{
+    const idx=stok.indexOf(s);
+    const stat=expStatus(s);
+    const days=daysLeft(s.expired);
+    const isLow=s.jumlah<=s.minimum&&s.minimum>0;
+    const rowCls=stat==='expired'?'row-expired':stat==='near'?'row-near':'';
+    const pct=s.minimum>0?Math.min(100,Math.round(s.jumlah/s.minimum*100)):100;
+    const pctCls=pct<50?'danger':pct<100?'warn':'ok';
+    const statusBadge=stat==='expired'?`<span class="badge expired"><i class="ti ti-alert-octagon" style="font-size:11px"></i> Expired</span>`:
+      stat==='near'?`<span class="badge near"><i class="ti ti-clock" style="font-size:11px"></i> Mendekati</span>`:
+      isLow?`<span class="badge low"><i class="ti ti-trending-down" style="font-size:11px"></i> Stok Rendah</span>`:
+      `<span class="badge ok"><i class="ti ti-check" style="font-size:11px"></i> Normal</span>`;
+    const daysTxt=days===null?'-':days<0?`<span class="exp-days danger">${Math.abs(days)} hari lalu</span>`:
+      `<span class="exp-days ${days<=settings.nearDays?'warn':'ok'}">${days} hari</span>`;
+    return `<tr class="${rowCls}" id="row-${idx}">
+      <td><input type="checkbox" class="row-check" data-idx="${idx}" onchange="onRowCheck(this)"></td>
+      <td style="font-family:var(--mono);font-size:12px">${s.kode}</td>
+      <td><strong>${s.nama}</strong></td>
+      <td><span style="font-size:11px;color:var(--text-muted)">${s.kategori}</span></td>
+      <td>
+        <span style="font-family:var(--mono);font-weight:600">${s.jumlah.toLocaleString('id-ID')}</span>
+        <div class="prog-bar"><div class="prog-fill ${pctCls}" style="width:${pct}%"></div></div>
+      </td>
+      <td>${s.satuan}</td>
+      <td style="font-family:var(--mono);font-size:12px">${s.minimum||0}</td>
+      <td style="font-size:12px">${formatDate(s.expired)}</td>
+      <td>${daysTxt}</td>
+      <td>${statusBadge}</td>
+      <td style="font-size:12px;color:var(--text-muted)">${s.lokasi||'-'}</td>
+      <td style="font-size:11px;font-family:var(--mono)">${s.batch||'-'}</td>
+      <td>
+        <button class="btn btn-secondary btn-sm" onclick="openEdit(${idx})"><i class="ti ti-edit"></i></button>
+        <button class="btn btn-danger btn-sm" style="margin-left:4px" onclick="deleteItem(${idx})"><i class="ti ti-trash"></i></button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+function toggleSelectAll(cb){document.querySelectorAll('.row-check').forEach(c=>{c.checked=cb.checked;onRowCheck(c)})}
+function onRowCheck(cb){document.getElementById('row-'+cb.dataset.idx).classList.toggle('row-selected',cb.checked)}
+function confirmDeleteSelected(){
+  const sel=[...document.querySelectorAll('.row-check:checked')].map(c=>parseInt(c.dataset.idx));
+  if(!sel.length){toast('Pilih item terlebih dahulu','ti-alert-triangle');return}
+  if(!confirm(`Hapus ${sel.length} item?`))return;
+  stok=stok.filter((_,i)=>!sel.includes(i));
+  save();renderTable();updateAlertCount();toast(`${sel.length} item dihapus`,'ti-trash');
+}
+function deleteItem(i){if(!confirm('Hapus barang ini?'))return;stok.splice(i,1);save();renderTable();updateAlertCount();toast('Item dihapus','ti-trash')}
+
+// ==================== EDIT MODAL ====================
+function openEdit(i){
+  editIdx=i;const s=stok[i];
+  ['kode','nama','kategori','jumlah','satuan','minimum','expired','lokasi','batch','pemasok'].forEach(f=>{
+    const el=document.getElementById('e-'+f);if(el)el.value=s[f]||''
+  });
+  document.getElementById('editModal').classList.add('open');
+}
+function closeModal(){document.getElementById('editModal').classList.remove('open')}
+function saveEdit(){
+  if(editIdx<0)return;
+  ['nama','kategori','jumlah','satuan','minimum','expired','lokasi','batch','pemasok'].forEach(f=>{
+    const el=document.getElementById('e-'+f);
+    if(el)stok[editIdx][f]=f==='jumlah'||f==='minimum'?parseInt(el.value)||0:el.value;
+  });
+  save();closeModal();renderTable();updateAlertCount();toast('Data berhasil diperbarui!');
+}
+
+// ==================== CSV IMPORT/EXPORT ====================
+function importCSV(){
+  const raw=document.getElementById('csvInput').value.trim();
+  if(!raw){toast('Masukkan data CSV terlebih dahulu','ti-alert-triangle');return}
+  const lines=raw.split('\n').filter(l=>l.trim());
+  let ok=0,fail=0;
+  lines.forEach(line=>{
+    const p=line.split(',').map(s=>s.trim());
+    if(p.length<6){fail++;return}
+    if(stok.find(s=>s.kode===p[0])){fail++;return}
+    stok.push({kode:p[0],nama:p[1],kategori:p[2],satuan:p[3],jumlah:parseInt(p[4])||0,minimum:parseInt(p[5])||0,
+      produksi:p[6]||'',expired:p[7]||'',batch:p[8]||'',lokasi:p[9]||'',pemasok:p[10]||'',tanggalInput:today()});
+    ok++;
+  });
+  save();updateAlertCount();
+  document.getElementById('importResult').innerHTML=`<div class="alert ${fail?'warn':'ok'}" style="margin:0"><i class="ti ti-check"></i>${ok} item berhasil diimport, ${fail} gagal.</div>`;
+  toast(`Import selesai: ${ok} berhasil`);
+}
+function exportCSV(){
+  const data=filterStok();
+  const header='Kode,Nama,Kategori,Satuan,Stok,Minimum,Tgl Produksi,Tgl Expired,Batch,Lokasi,Pemasok';
+  const rows=data.map(s=>[s.kode,s.nama,s.kategori,s.satuan,s.jumlah,s.minimum,s.produksi,s.expired,s.batch,s.lokasi,s.pemasok].join(','));
+  const blob=new Blob([[header,...rows].join('\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`MBG_Stok_${today()}.csv`;a.click();
+}
+function downloadTemplate(){
+  const blob=new Blob(['Kode,Nama,Kategori,Satuan,Stok,Minimum,Tgl_Produksi(YYYY-MM-DD),Tgl_Expired(YYYY-MM-DD),Batch,Lokasi,Pemasok\nMBG-001,Beras Premium,Bahan Pangan,kg,500,100,2025-01-01,2025-12-31,LOT001,Gudang A Rak 1,PT Beras Jaya'],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Template_MBG_Stok.csv';a.click();
+}
+function exportAll(){
+  const blob=new Blob([JSON.stringify({stok,log,settings},null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`MBG_Backup_${today()}.json`;a.click();
+}
+function restoreData(inp){
+  const f=inp.files[0];if(!f)return;
+  const r=new FileReader();r.onload=e=>{
+    try{const d=JSON.parse(e.target.result);
+      if(d.stok)stok=d.stok;if(d.log)log=d.log;if(d.settings)settings=d.settings;
+      save();renderDashboard();toast('Data berhasil direstore!');
+    }catch{toast('File tidak valid','ti-alert-triangle')}
+  };r.readAsText(f);
+}
+function clearAll(){stok=[];log=[];save();renderDashboard();renderTable();updateAlertCount();toast('Semua data dihapus','ti-trash')}
+function saveSetting(){settings.nearDays=parseInt(document.getElementById('set-nearDays').value)||30;settings.unit=document.getElementById('set-unit').value;save();toast('Pengaturan disimpan')}
+
+// ==================== DASHBOARD ====================
+function updateAlertCount(){
+  const n=stok.filter(s=>expStatus(s)==='expired'||expStatus(s)==='near').length;
+  document.getElementById('alertCount').textContent=n;
+  document.getElementById('alertCount').style.display=n?'inline-flex':'none';
+}
+function renderDashboard(){
+  const now=new Date();
+  document.getElementById('dashboardDate').textContent=now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const total=stok.length;
+  const expired=stok.filter(s=>expStatus(s)==='expired').length;
+  const near=stok.filter(s=>expStatus(s)==='near').length;
+  const low=stok.filter(s=>s.jumlah<=s.minimum&&s.minimum>0&&expStatus(s)!=='expired').length;
+  const normal=total-expired-near-low;
+  const units=stok.reduce((a,s)=>a+s.jumlah,0);
+  document.getElementById('m-total').textContent=total;
+  document.getElementById('m-normal').textContent=Math.max(0,normal);
+  document.getElementById('m-near').textContent=near;
+  document.getElementById('m-expired').textContent=expired;
+  document.getElementById('m-low').textContent=low;
+  document.getElementById('m-units').textContent=units.toLocaleString('id-ID');
+  // Alerts
+  let alertHtml='';
+  if(expired>0)alertHtml+=`<div class="alert danger"><i class="ti ti-alert-octagon"></i><div><strong>${expired} barang sudah EXPIRED!</strong> Segera lakukan penanganan dan pemusnahan sesuai prosedur.</div></div>`;
+  if(near>0)alertHtml+=`<div class="alert warn"><i class="ti ti-clock"></i><div><strong>${near} barang mendekati expired</strong> (dalam ${settings.nearDays} hari). Prioritaskan penggunaan segera.</div></div>`;
+  document.getElementById('alertExpired').innerHTML=alertHtml;
+  // Charts
+  renderChartKategori();renderChartTrend();renderChartStatus();renderCriticalList();
+}
+
+function destroyChart(id){if(charts[id]){charts[id].destroy();delete charts[id]}}
+
+function renderChartKategori(){
+  destroyChart('chartKategori');
+  const kats={};stok.forEach(s=>{kats[s.kategori]=(kats[s.kategori]||0)+s.jumlah});
+  const labels=Object.keys(kats),data=Object.values(kats);
+  if(!labels.length)return;
+  charts['chartKategori']=new Chart(document.getElementById('chartKategori'),{
+    type:'bar',
+    data:{labels,datasets:[{label:'Total Stok',data,backgroundColor:labels.map(l=>KATEGORI_COLORS[l]||'#94a3b8'),borderRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,grid:{color:'#f1f5f9'}},x:{grid:{display:false}}}}
+  });
+}
+function renderChartTrend(){
+  destroyChart('chartTrend');
+  const days=[];const labels=[];
+  for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(d.toISOString().split('T')[0]);labels.push(d.toLocaleDateString('id-ID',{day:'2-digit',month:'short'}))}
+  const masuk=days.map(d=>log.filter(l=>l.tanggal===d&&l.jenis==='masuk').reduce((a,l)=>a+l.jumlah,0));
+  const keluar=days.map(d=>log.filter(l=>l.tanggal===d&&l.jenis==='keluar').reduce((a,l)=>a+l.jumlah,0));
+  charts['chartTrend']=new Chart(document.getElementById('chartTrend'),{
+    type:'line',
+    data:{labels,datasets:[
+      {label:'Masuk',data:masuk,borderColor:'#1a7a4a',backgroundColor:'rgba(26,122,74,.1)',fill:true,tension:.4,borderWidth:2},
+      {label:'Keluar',data:keluar,borderColor:'#c97a00',backgroundColor:'rgba(201,122,0,.08)',fill:true,tension:.4,borderWidth:2,borderDash:[4,4]}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{usePointStyle:true,boxWidth:8,font:{size:11}}}},scales:{y:{beginAtZero:true},x:{grid:{display:false}}}}
+  });
+}
+function renderChartStatus(){
+  destroyChart('chartStatus');
+  const expired=stok.filter(s=>expStatus(s)==='expired').length;
+  const near=stok.filter(s=>expStatus(s)==='near').length;
+  const ok=stok.filter(s=>expStatus(s)==='ok').length;
+  if(!stok.length)return;
+  charts['chartStatus']=new Chart(document.getElementById('chartStatus'),{
+    type:'doughnut',
+    data:{labels:['Normal','Mendekati Exp.','Expired'],datasets:[{data:[ok,near,expired],backgroundColor:['#1a7a4a','#f59e0b','#ef4444'],borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:8,font:{size:11}}}}}
+  });
+}
+function renderCriticalList(){
+  const critical=stok.filter(s=>expStatus(s)!=='ok'||s.jumlah<=s.minimum).slice(0,6);
+  const el=document.getElementById('criticalList');
+  if(!critical.length){el.innerHTML='<div class="empty-state"><i class="ti ti-check"></i><p>Tidak ada barang bermasalah</p></div>';return}
+  el.innerHTML=critical.map(s=>{
+    const stat=expStatus(s);const days=daysLeft(s.expired);
+    const badge=stat==='expired'?'<span class="badge expired">Expired</span>':stat==='near'?`<span class="badge near">${days} hari</span>`:'<span class="badge low">Stok Rendah</span>';
+    return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--gray-border)">
+      <div><div style="font-weight:500;font-size:13px">${s.nama}</div><div style="font-size:11px;color:var(--text-muted)">${s.kode} · ${s.jumlah} ${s.satuan}</div></div>
+      ${badge}
+    </div>`;
+  }).join('');
+}
+
+// ==================== LAPORAN ====================
+function initLaporan(){
+  document.getElementById('laporanHarian').value=today();
+  const now=new Date();
+  document.getElementById('laporanBulan').value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  document.getElementById('laporanTahun').value=now.getFullYear();
+  renderLapHarian();
+}
+
+let chartHP=null;
+function renderLapHarian(){
+  const expired=stok.filter(s=>expStatus(s)==='expired').length;
+  const near=stok.filter(s=>expStatus(s)==='near').length;
+  const total=stok.reduce((a,s)=>a+s.jumlah,0);
+  const masukHari=log.filter(l=>l.tanggal===today()&&l.jenis==='masuk').reduce((a,l)=>a+l.jumlah,0);
+  const keluarHari=log.filter(l=>l.tanggal===today()&&l.jenis==='keluar').reduce((a,l)=>a+l.jumlah,0);
+  document.getElementById('harianMetrics').innerHTML=`
+    <div class="metric info"><div class="metric-label">Total Jenis</div><div class="metric-val">${stok.length}</div></div>
+    <div class="metric ok"><div class="metric-label">Total Unit</div><div class="metric-val">${total.toLocaleString('id-ID')}</div></div>
+    <div class="metric ok"><div class="metric-label">Masuk Hari Ini</div><div class="metric-val">${masukHari}</div></div>
+    <div class="metric warn"><div class="metric-label">Keluar Hari Ini</div><div class="metric-val">${keluarHari}</div></div>
+    <div class="metric warn"><div class="metric-label">Near Expired</div><div class="metric-val">${near}</div></div>
+    <div class="metric danger"><div class="metric-label">Expired</div><div class="metric-val">${expired}</div></div>
+  `;
+  document.getElementById('harianTable').innerHTML=stok.slice(0,20).map(s=>{
+    const stat=expStatus(s);
+    return `<tr><td>${s.nama}</td><td style="font-size:12px">${s.kategori}</td><td style="font-family:var(--mono)">${s.jumlah}</td><td>${s.satuan}</td>
+    <td>${stat==='expired'?'<span class="badge expired">Expired</span>':stat==='near'?'<span class="badge near">Mendekati</span>':'<span class="badge ok">Normal</span>'}</td></tr>`;
+  }).join('');
+  // Pie chart
+  if(chartHP){chartHP.destroy()}
+  const kats={};stok.forEach(s=>{kats[s.kategori]=(kats[s.kategori]||0)+1});
+  chartHP=new Chart(document.getElementById('chartHarianPie'),{
+    type:'pie',
+    data:{labels:Object.keys(kats),datasets:[{data:Object.values(kats),backgroundColor:Object.keys(kats).map(k=>KATEGORI_COLORS[k]||'#94a3b8'),borderWidth:2,borderColor:'#fff'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{font:{size:11},boxWidth:12}}}}
+  });
+}
+
+let chartB=null;
+function renderLapBulanan(){
+  const [year,month]=document.getElementById('laporanBulan').value.split('-');
+  const daysInMonth=new Date(year,month,0).getDate();
+  const weeks=['Minggu 1','Minggu 2','Minggu 3','Minggu 4'];
+  const masuk=weeks.map((_,wi)=>{
+    let total=0;
+    for(let d=wi*7+1;d<=Math.min((wi+1)*7,daysInMonth);d++){
+      const ds=`${year}-${month}-${String(d).padStart(2,'0')}`;
+      total+=log.filter(l=>l.tanggal===ds&&l.jenis==='masuk').reduce((a,l)=>a+l.jumlah,0);
+    }return total;
+  });
+  const keluar=weeks.map((_,wi)=>{
+    let total=0;
+    for(let d=wi*7+1;d<=Math.min((wi+1)*7,daysInMonth);d++){
+      const ds=`${year}-${month}-${String(d).padStart(2,'0')}`;
+      total+=log.filter(l=>l.tanggal===ds&&l.jenis==='keluar').reduce((a,l)=>a+l.jumlah,0);
+    }return total;
+  });
+  const totalM=masuk.reduce((a,v)=>a+v,0),totalK=keluar.reduce((a,v)=>a+v,0);
+  const nm=`${year}-${month}`;
+  const expItems=stok.filter(s=>s.expired&&s.expired.startsWith(nm));
+  document.getElementById('bulananMetrics').innerHTML=`
+    <div class="metric ok"><div class="metric-label">Total Masuk</div><div class="metric-val">${totalM}</div></div>
+    <div class="metric warn"><div class="metric-label">Total Keluar</div><div class="metric-val">${totalK}</div></div>
+    <div class="metric info"><div class="metric-label">Saldo Bersih</div><div class="metric-val">${totalM-totalK}</div></div>
+    <div class="metric danger"><div class="metric-label">Exp Bulan Ini</div><div class="metric-val">${expItems.length}</div></div>
+  `;
+  if(chartB)chartB.destroy();
+  chartB=new Chart(document.getElementById('chartBulanan'),{
+    type:'bar',
+    data:{labels:weeks,datasets:[
+      {label:'Masuk',data:masuk,backgroundColor:'#1a7a4a',borderRadius:6},
+      {label:'Keluar',data:keluar,backgroundColor:'#f59e0b',borderRadius:6}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{boxWidth:10,font:{size:11}}}},scales:{x:{grid:{display:false}},y:{beginAtZero:true}}}
+  });
+  document.getElementById('bulananExpiredTable').innerHTML=expItems.length?expItems.map(s=>{
+    const stat=expStatus(s);const days=daysLeft(s.expired);
+    return `<tr><td>${s.nama}</td><td style="font-family:var(--mono);font-size:12px">${formatDate(s.expired)}</td>
+    <td>${stat==='expired'?'<span class="badge expired">Expired</span>':days<=7?'<span class="badge expired">7 hari</span>':'<span class="badge near">Mendekati</span>'}</td>
+    <td style="font-family:var(--mono)">${s.jumlah} ${s.satuan}</td></tr>`;
+  }).join(''):'<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:16px">Tidak ada expired bulan ini</td></tr>';
+  // Kategori table
+  const katMap={};
+  stok.forEach(s=>{
+    if(!katMap[s.kategori])katMap[s.kategori]={total:0,stok:0,exp:0,near:0,low:0};
+    katMap[s.kategori].total++;katMap[s.kategori].stok+=s.jumlah;
+    const st=expStatus(s);
+    if(st==='expired')katMap[s.kategori].exp++;
+    if(st==='near')katMap[s.kategori].near++;
+    if(s.jumlah<=s.minimum&&s.minimum>0)katMap[s.kategori].low++;
+  });
+  document.getElementById('bulananKatTable').innerHTML=Object.entries(katMap).map(([k,v])=>
+    `<tr><td>${k}</td><td style="font-family:var(--mono)">${v.total}</td><td style="font-family:var(--mono)">${v.stok.toLocaleString('id-ID')}</td>
+    <td>${v.exp?`<span style="color:var(--red);font-weight:600">${v.exp}</span>`:'0'}</td>
+    <td>${v.near?`<span style="color:var(--amber);font-weight:600">${v.near}</span>`:'0'}</td>
+    <td>${v.low?`<span style="color:var(--blue);font-weight:600">${v.low}</span>`:'0'}</td></tr>`).join('');
+}
+
+let chartT=null,chartTK=null;
+function renderLapTahunan(){
+  const year=parseInt(document.getElementById('laporanTahun').value);
+  const bulanNames=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  const masukBulan=bulanNames.map((_,mi)=>{
+    const nm=`${year}-${String(mi+1).padStart(2,'0')}`;
+    return log.filter(l=>l.tanggal.startsWith(nm)&&l.jenis==='masuk').reduce((a,l)=>a+l.jumlah,0);
+  });
+  const keluarBulan=bulanNames.map((_,mi)=>{
+    const nm=`${year}-${String(mi+1).padStart(2,'0')}`;
+    return log.filter(l=>l.tanggal.startsWith(nm)&&l.jenis==='keluar').reduce((a,l)=>a+l.jumlah,0);
+  });
+  const totalM=masukBulan.reduce((a,v)=>a+v,0),totalK=keluarBulan.reduce((a,v)=>a+v,0);
+  const expYear=stok.filter(s=>s.expired&&s.expired.startsWith(year+''));
+  document.getElementById('tahunanMetrics').innerHTML=`
+    <div class="metric ok"><div class="metric-label">Total Masuk ${year}</div><div class="metric-val">${totalM.toLocaleString('id-ID')}</div></div>
+    <div class="metric warn"><div class="metric-label">Total Keluar ${year}</div><div class="metric-val">${totalK.toLocaleString('id-ID')}</div></div>
+    <div class="metric info"><div class="metric-label">Saldo Bersih</div><div class="metric-val">${(totalM-totalK).toLocaleString('id-ID')}</div></div>
+    <div class="metric danger"><div class="metric-label">Expired di ${year}</div><div class="metric-val">${expYear.length}</div></div>
+  `;
+  if(chartT)chartT.destroy();
+  chartT=new Chart(document.getElementById('chartTahunan'),{
+    type:'bar',
+    data:{labels:bulanNames,datasets:[
+      {label:'Stok Masuk',data:masukBulan,backgroundColor:'rgba(26,122,74,.8)',borderRadius:4},
+      {label:'Stok Keluar',data:keluarBulan,backgroundColor:'rgba(245,158,11,.8)',borderRadius:4}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{boxWidth:10,font:{size:11}}}},scales:{x:{grid:{display:false}},y:{beginAtZero:true}}}
+  });
+  // Top 5
+  const sorted=[...stok].sort((a,b)=>b.jumlah-a.jumlah).slice(0,5);
+  const maxV=sorted[0]?.jumlah||1;
+  document.getElementById('top5List').innerHTML=sorted.map((s,i)=>
+    `<div style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">
+        <span><strong>${i+1}.</strong> ${s.nama}</span>
+        <span style="font-family:var(--mono);font-weight:600">${s.jumlah.toLocaleString('id-ID')} ${s.satuan}</span>
+      </div>
+      <div class="prog-bar"><div class="prog-fill ok" style="width:${Math.round(s.jumlah/maxV*100)}%;background:${KATEGORI_COLORS[s.kategori]||'#1a7a4a'}"></div></div>
+    </div>`).join('');
+  if(chartTK)chartTK.destroy();
+  const kats={};stok.forEach(s=>{kats[s.kategori]=(kats[s.kategori]||0)+s.jumlah});
+  chartTK=new Chart(document.getElementById('chartTahunanKat'),{
+    type:'doughnut',
+    data:{labels:Object.keys(kats),datasets:[{data:Object.values(kats),backgroundColor:Object.keys(kats).map(k=>KATEGORI_COLORS[k]||'#94a3b8'),borderWidth:2,borderColor:'#fff'}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'55%',plugins:{legend:{position:'right',labels:{font:{size:11},boxWidth:10}}}}
+  });
+}
+
+function printLaporan(){window.print()}
+
+// ==================== INIT ====================
+function init(){
+  const now=new Date();
+  document.getElementById('headerDate').textContent=now.toLocaleDateString('id-ID',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+  document.getElementById('f-tanggalInput').value=today();
+  document.getElementById('set-nearDays').value=settings.nearDays;
+  document.getElementById('set-unit').value=settings.unit;
+  // Sample data if empty
+  if(!stok.length){
+    const sample=[
+      {kode:'MBG-001',nama:'Beras Premium',kategori:'Bahan Pangan',satuan:'kg',jumlah:850,minimum:100,expired:'2025-12-31',produksi:'2025-01-01',batch:'LOT-001',lokasi:'Gudang A Rak 1',pemasok:'PT Pangan Nusantara',tanggalInput:today()},
+      {kode:'MBG-002',nama:'Minyak Goreng',kategori:'Bahan Pangan',satuan:'liter',jumlah:320,minimum:50,expired:'2025-08-15',produksi:'2025-01-15',batch:'LOT-002',lokasi:'Gudang A Rak 2',pemasok:'CV Minyak Jaya',tanggalInput:today()},
+      {kode:'MBG-003',nama:'Susu UHT',kategori:'Minuman',satuan:'karton',jumlah:45,minimum:50,expired:'2025-06-01',produksi:'2025-01-20',batch:'LOT-003',lokasi:'Gudang B',pemasok:'PT Dairy Indo',tanggalInput:today()},
+      {kode:'MBG-004',nama:'Telur Ayam',kategori:'Bahan Pangan',satuan:'kg',jumlah:200,minimum:30,expired:'2025-05-20',produksi:'2025-05-10',batch:'LOT-004',lokasi:'Gudang Dingin 1',pemasok:'UD Peternakan Maju',tanggalInput:today()},
+      {kode:'MBG-005',nama:'Roti Tawar',kategori:'Makanan Siap Saji',satuan:'pack',jumlah:12,minimum:20,expired:'2025-05-19',produksi:'2025-05-15',batch:'LOT-005',lokasi:'Gudang B',pemasok:'Bakery Sehat',tanggalInput:today()},
+      {kode:'MBG-006',nama:'Vitamin C Tablet',kategori:'Suplemen & Vitamin',satuan:'box',jumlah:150,minimum:20,expired:'2026-03-01',produksi:'2024-03-01',batch:'LOT-006',lokasi:'Gudang C',pemasok:'PT Farma Indo',tanggalInput:today()},
+      {kode:'MBG-007',nama:'Kemasan Box Makan',kategori:'Kemasan',satuan:'pcs',jumlah:5000,minimum:500,expired:'',produksi:'',batch:'LOT-007',lokasi:'Gudang D',pemasok:'CV Kemasan Prima',tanggalInput:today()},
+      {kode:'MBG-008',nama:'Sarden Kaleng',kategori:'Makanan Siap Saji',satuan:'karton',jumlah:180,minimum:30,expired:'2026-01-01',produksi:'2024-06-01',batch:'LOT-008',lokasi:'Gudang A Rak 3',pemasok:'PT Sarden Nusantara',tanggalInput:today()},
+      {kode:'MBG-009',nama:'Minuman Jus Buah',kategori:'Minuman',satuan:'karton',jumlah:60,minimum:40,expired:'2025-07-10',produksi:'2025-02-01',batch:'LOT-009',lokasi:'Gudang B',pemasok:'CV Segar Alami',tanggalInput:today()},
+      {kode:'MBG-010',nama:'Sendok Plastik',kategori:'Peralatan',satuan:'pack',jumlah:300,minimum:50,expired:'',produksi:'',batch:'LOT-010',lokasi:'Gudang D',pemasok:'PT Plastik Indo',tanggalInput:today()},
+    ];
+    stok=sample;
+    log=[
+      {tanggal:today(),nama:'Beras Premium',jenis:'masuk',jumlah:850,ket:'Stok awal'},
+      {tanggal:today(),nama:'Minyak Goreng',jenis:'masuk',jumlah:320,ket:'Stok awal'},
+      {tanggal:today(),nama:'Susu UHT',jenis:'keluar',jumlah:10,ket:'Distribusi sekolah'},
+    ];
+    save();
+  }
+  updateAlertCount();
+  renderDashboard();
+  renderLogTable();
+}
+init();
+</script>
+</body>
+</html>
